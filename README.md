@@ -11,16 +11,64 @@
 - 脚本：<https://gh-proxy.com/https://raw.githubusercontent.com/LXHei1314/island-reply-hook/main/island-reply-hook.js>
 - 说明：<https://gh-proxy.com/https://raw.githubusercontent.com/LXHei1314/island-reply-hook/main/README.md>
 
-## 测试者手机准备
+## 方式一：frida-inject 单文件（不用 Ubuntu）
 
-- 已 root 的手机（临时 root 或完整 root 均可）
-- 安装 Termux（F-Droid 或 Termux GitHub 版本）
-- 手机上已有 LiquidIsland（微信 CarExtender 路线要用支持解析 CarExtender 的版本；本仓库只提供脚本）
-- 命令中统一使用目录 `/sdcard/Download/IslandReplyFrida/`
+只需要手机有 root shell，不需要 proot Ubuntu、pip、frida-server。
 
-## 1. 安装 Frida 客户端
+1. 手机下载这两个文件到 `/sdcard/Download/IslandReplyFrida/`：
 
-Termux 原生 Python 没有 Frida 的 Android wheel，先在 Termux 里进入 proot Ubuntu：
+```text
+https://gh-proxy.com/https://raw.githubusercontent.com/LXHei1314/island-reply-hook/main/island-reply-hook.js
+https://gh-proxy.com/https://github.com/frida/frida/releases/download/17.32.1/frida-inject-17.32.1-android-arm64.xz
+```
+
+2. 解压 `frida-inject-17.32.1-android-arm64.xz`。手机文件管理器支持 xz 就直接解压；没有就装个 Termux，只执行：
+
+```bash
+pkg install xz-utils
+cd /sdcard/Download/IslandReplyFrida
+xz -d frida-inject-17.32.1-android-arm64.xz
+```
+
+3. 在手机的真实 root shell 里执行：
+
+```sh
+cp /sdcard/Download/IslandReplyFrida/frida-inject-17.32.1-android-arm64 /data/local/tmp/frida-inject
+chmod 755 /data/local/tmp/frida-inject
+```
+
+4. 先用桌面图标打开微信或 QQ，让它保持在后台。
+
+5. 在 root shell 里启动注入并保存日志：
+
+微信：
+
+```sh
+/data/local/tmp/frida-inject -n com.tencent.mm -s /sdcard/Download/IslandReplyFrida/island-reply-hook.js > /sdcard/Download/IslandReplyFrida/wx-frida.log 2>&1 &
+```
+
+QQ：
+
+```sh
+/data/local/tmp/frida-inject -n com.tencent.mobileqq -s /sdcard/Download/IslandReplyFrida/island-reply-hook.js > /sdcard/Download/IslandReplyFrida/qq-frida.log 2>&1 &
+```
+
+如果 `-n` 找不到进程，用 PID：
+
+```sh
+ps -A | grep com.tencent.mm
+/data/local/tmp/frida-inject -p <PID> -s /sdcard/Download/IslandReplyFrida/island-reply-hook.js > /sdcard/Download/IslandReplyFrida/wx-frida.log 2>&1 &
+```
+
+6. 查看日志：
+
+```sh
+tail -f /sdcard/Download/IslandReplyFrida/wx-frida.log
+```
+
+## 方式二：Termux + proot Ubuntu（已有 frida CLI 环境时）
+
+Termux 里：
 
 ```bash
 pkg update
@@ -38,11 +86,7 @@ pip install frida-tools
 frida --version
 ```
 
-记下版本号。
-
-## 2. 下载脚本和 frida-server
-
-在 Ubuntu 终端执行：
+下载脚本和同版本 frida-server：
 
 ```bash
 mkdir -p /sdcard/Download/IslandReplyFrida
@@ -54,64 +98,45 @@ xz -d frida-server.xz
 chmod 755 frida-server
 ```
 
-## 3. 启动 frida-server
-
-另开 Termux 窗口（或使用手机 root 工具提供的真实 root shell）：
+真实 root shell 里启动：
 
 ```sh
 su -c 'cp /sdcard/Download/IslandReplyFrida/frida-server /data/local/tmp/frida-server; chmod 755 /data/local/tmp/frida-server; /data/local/tmp/frida-server &'
 ```
 
-没有 `su` 命令时，就在 root 工具给出的 root shell 里执行同一组命令。proot 里模拟的 root 对微信/QQ 无效。
-
-## 4. 运行脚本
-
-切回 Ubuntu 终端：
-
-微信：
+Ubuntu 终端里运行：
 
 ```bash
 cd /sdcard/Download/IslandReplyFrida
 frida -H 127.0.0.1:27042 -f com.tencent.mm -l island-reply-hook.js -o wx-frida.log
-```
-
-QQ：
-
-```bash
-cd /sdcard/Download/IslandReplyFrida
+# QQ
 frida -H 127.0.0.1:27042 -f com.tencent.mobileqq -l island-reply-hook.js -o qq-frida.log
 ```
 
-## 5. 测试流程
+## 测试流程
 
-1. 终端出现 `Hook 已安装`。
+1. 日志里出现 `Hook 已安装`。
 2. 把微信/QQ 切到后台。
 3. 用另一个账号向这台手机发 1–2 条消息。
-4. 终端出现：
+4. 日志出现：
    - 微信：`微信 rv1.a.d() -> true`
    - QQ：`QQ isReplyNotificationEnabled(chatType=...) -> true`
 5. 灵动岛出现回复入口后，输入文字发送，确认对方收到。
 
-## 6. 日志位置与复制
+## 日志位置与复制
 
-日志在手机目录：
+两种方式的日志都在：
 
 ```text
 /sdcard/Download/IslandReplyFrida/wx-frida.log
 /sdcard/Download/IslandReplyFrida/qq-frida.log
 ```
 
-在 Ubuntu 终端查看：
-
-```bash
-cd /sdcard/Download/IslandReplyFrida
-cat wx-frida.log
-```
-
-也可以打开手机文件管理器，进入 `Download/IslandReplyFrida`，长按 `wx-frida.log` 或 `qq-frida.log` 分享，或打开后全选复制。
+手机文件管理器进入 `Download/IslandReplyFrida`，长按 `wx-frida.log` 或 `qq-frida.log` 分享；打开文件后全选复制。
 
 ## 说明
 
-- 适用版本：微信 8.0.81、QQ 9.3.10；其他版本类名会变化，日志会显示 Hook 失败。
-- 微信 CarExtender 回复动作需要配套的 LiquidIsland 版本解析；QQ 通知本身带标准 RemoteInput 时普通版本即可。
-- 重启手机后临时 root 和 frida-server 都会消失，重新执行第 3 步即可。
+- 适用版本：微信 8.0.81、QQ 9.3.10；其他版本类名会变化，日志显示 Hook 失败。
+- 微信 CarExtender 回复动作需要支持解析 CarExtender 的 LiquidIsland 版本；QQ 通知自带标准 RemoteInput 时普通版本可接。
+- frida-inject/frida-server 要在真实 Android root shell 运行；proot 里模拟的 root 无效。
+- 重启手机后临时 root 消失，重新执行 root 步骤即可。
