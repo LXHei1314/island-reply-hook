@@ -4,6 +4,39 @@ function tag(line) {
     console.log('[IslandReplyHook] ' + line);
 }
 
+function safeString(v) {
+    try {
+        return v === null || v === undefined ? '' : String(v);
+    } catch (e) {
+        return '';
+    }
+}
+
+function remoteResults(intent) {
+    try {
+        return Java.use('android.app.RemoteInput').getResultsFromIntent(intent);
+    } catch (e) {}
+    try {
+        return Java.use('androidx.core.app.RemoteInput').getResultsFromIntent(intent);
+    } catch (e) {}
+    return null;
+}
+
+function logNotification(n) {
+    try {
+        if (n === null || n === undefined) return;
+        var raw = n.extras;
+        var ex = raw && raw.value !== undefined ? raw.value : raw;
+        if (ex === null || ex === undefined) return;
+        var title = ex.getCharSequence('android.title');
+        var text = ex.getCharSequence('android.bigText');
+        if (text === null) text = ex.getCharSequence('android.text');
+        tag('收到消息 title=' + safeString(title) + ' text=' + safeString(text));
+    } catch (e) {
+        tag('收到消息解析失败: ' + e);
+    }
+}
+
 if (!Java.available) {
     tag('Java runtime 不可用；请确认已 attach 到 Android 目标进程');
 } else {
@@ -28,17 +61,25 @@ if (!Java.available) {
             tag('微信 Hook 失败: ' + e);
         }
 
-        // 微信 8.0.81：抓“回复发出去”的广播入口
+        // 微信 8.0.81：抓“回复发出去”的广播入口并解析回复文本
         try {
             var WxReply = Java.use('com.tencent.mm.plugin.auto.service.MMAutoMessageReplyReceiver');
-            var wxOnReceive = WxReply.onReceive;
-            WxReply.onReceive.implementation = function (context, intent) {
-                tag('微信回复接收器 onReceive -> 触发发送');
-                return wxOnReceive.call(this, context, intent);
+            var wxOverload = WxReply.onReceive.overload('android.content.Context', 'android.content.Intent');
+            var wxOrig = wxOverload;
+            wxOverload.implementation = function (context, intent) {
+                try {
+                    var user = intent.getStringExtra('key_username');
+                    var bundle = remoteResults(intent);
+                    var text = bundle ? bundle.getCharSequence('key_voice_reply_text') : null;
+                    tag('微信发出回复 to=' + safeString(user) + ' text=' + safeString(text));
+                } catch (e) {
+                    tag('微信发出回复解析失败: ' + e);
+                }
+                return wxOrig.call(this, context, intent);
             };
-            tag('微信发送日志 Hook 已安装');
+            tag('微信发送 Hook 已安装');
         } catch (e) {
-            tag('微信发送日志 Hook 失败: ' + e);
+            tag('微信发送 Hook 失败: ' + e);
         }
 
         // QQ 9.3.10：强制打开回复按钮
@@ -53,17 +94,54 @@ if (!Java.available) {
             tag('QQ Hook 失败: ' + e);
         }
 
-        // QQ 9.3.10：抓“回复发出去”的通知广播入口
+        // QQ 9.3.10：抓“回复发出去”的通知广播入口并解析回复文本
         try {
             var QqReceiver = Java.use('com.tencent.qqnt.notification.logic.NotificationBroadcastReceiver');
-            var qqOnReceive = QqReceiver.onReceive;
-            QqReceiver.onReceive.implementation = function (context, intent) {
-                tag('QQ 通知广播 onReceive -> 触发发送/操作');
-                return qqOnReceive.call(this, context, intent);
+            var qqOverload = QqReceiver.onReceive.overload('mqq.app.AppRuntime', 'android.content.Context', 'android.content.Intent');
+            var qqOrig = qqOverload;
+            qqOverload.implementation = function (appRuntime, context, intent) {
+                try {
+                    var action = intent.getAction();
+                    if (action && action == 'com.tencent.mobileqq.notification.action.reply') {
+                        var peer = intent.getStringExtra('key_peerId');
+                        var chatName = intent.getStringExtra('key_chat_name');
+                        var chatType = intent.getIntExtra('key_chat_type', 0);
+                        var notifyId = intent.getIntExtra('notification_reply_notify_id', 0);
+                        var bundle = remoteResults(intent);
+                        var text = bundle ? bundle.getString('notification_reply_content') : null;
+                        tag('QQ 发出回复 peer=' + safeString(peer) + ' chatName=' + safeString(chatName)
+                            + ' chatType=' + chatType + ' notifyId=' + notifyId + ' text=' + safeString(text));
+                    } else {
+                        tag('QQ 通知广播 action=' + safeString(action));
+                    }
+                } catch (e) {
+                    tag('QQ 发出回复解析失败: ' + e);
+                }
+                return qqOrig.call(this, appRuntime, context, intent);
             };
-            tag('QQ 发送日志 Hook 已安装');
+            tag('QQ 发送 Hook 已安装');
         } catch (e) {
-            tag('QQ 发送日志 Hook 失败: ' + e);
+            tag('QQ 发送 Hook 失败: ' + e);
+        }
+
+        // 收到消息：从目标 App 的通知内容抓取标题和正文
+        try {
+            var NM = Java.use('android.app.NotificationManager');
+            var n2 = NM.notify.overload('int', 'android.app.Notification');
+            var n2Orig = n2;
+            n2.implementation = function (id, notification) {
+                logNotification(notification);
+                return n2Orig.call(this, id, notification);
+            };
+            var n3 = NM.notify.overload('java.lang.String', 'int', 'android.app.Notification');
+            var n3Orig = n3;
+            n3.implementation = function (tagName, id, notification) {
+                logNotification(notification);
+                return n3Orig.call(this, tagName, id, notification);
+            };
+            tag('收到消息 Hook 已安装');
+        } catch (e) {
+            tag('收到消息 Hook 失败: ' + e);
         }
     });
 }
