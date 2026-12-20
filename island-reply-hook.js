@@ -25,10 +25,23 @@ if (!Java.available) {
             };
             tag('微信 Hook 已安装');
         } catch (e) {
-            tag('微信 Hook 失败（可能版本/类名不匹配）: ' + e);
+            tag('微信 Hook 失败: ' + e);
         }
 
-        // QQ 9.3.10：强制打开通知回复按钮
+        // 微信 8.0.81：抓“回复发出去”的广播入口
+        try {
+            var WxReply = Java.use('com.tencent.mm.plugin.auto.service.MMAutoMessageReplyReceiver');
+            var wxOnReceive = WxReply.onReceive;
+            WxReply.onReceive.implementation = function (context, intent) {
+                tag('微信回复接收器 onReceive -> 触发发送');
+                return wxOnReceive.call(this, context, intent);
+            };
+            tag('微信发送日志 Hook 已安装');
+        } catch (e) {
+            tag('微信发送日志 Hook 失败: ' + e);
+        }
+
+        // QQ 9.3.10：强制打开回复按钮
         try {
             var QqReply = Java.use('com.tencent.mobileqq.notification.api.impl.NotificationReplyApiImpl');
             QqReply.isReplyNotificationEnabled.implementation = function (chatType) {
@@ -37,7 +50,20 @@ if (!Java.available) {
             };
             tag('QQ Hook 已安装');
         } catch (e) {
-            tag('QQ Hook 失败（可能版本/类名不匹配）: ' + e);
+            tag('QQ Hook 失败: ' + e);
+        }
+
+        // QQ 9.3.10：抓“回复发出去”的通知广播入口
+        try {
+            var QqReceiver = Java.use('com.tencent.qqnt.notification.logic.NotificationBroadcastReceiver');
+            var qqOnReceive = QqReceiver.onReceive;
+            QqReceiver.onReceive.implementation = function (context, intent) {
+                tag('QQ 通知广播 onReceive -> 触发发送/操作');
+                return qqOnReceive.call(this, context, intent);
+            };
+            tag('QQ 发送日志 Hook 已安装');
+        } catch (e) {
+            tag('QQ 发送日志 Hook 失败: ' + e);
         }
     });
 }
