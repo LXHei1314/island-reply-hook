@@ -121,9 +121,10 @@ frida -H 127.0.0.1:27042 -f com.tencent.mobileqq -l island-reply-hook.js -o qq-f
    - `收到消息 title=... text=...`
    - 微信：`微信 rv1.a.d() -> true`
    - QQ：`QQ isReplyNotificationEnabled(chatType=...) -> true`
-4. 灵动岛出现回复入口后，输入文字发送，日志出现：
-   - 微信：`微信发出回复 to=... text=...`
-   - QQ：`QQ 发出回复 peer=... chatName=... chatType=... notifyId=... text=...`
+4. 灵动岛出现回复入口后，输入文字发送，日志出现真正的发送接口调用：
+   - 微信：`微信发送接口 iy5.c5.gk to=... text=... chatType=... flag=...`
+   - QQ：`QQ 发送接口 bi.sendText peer=... chatType=... text=...`
+   同时可能出现接收器日志：`微信发出回复 ...` / `QQ 发出回复 ...`
 5. 确认对方收到回复。
 
 ## 日志位置与复制
@@ -140,7 +141,7 @@ frida -H 127.0.0.1:27042 -f com.tencent.mobileqq -l island-reply-hook.js -o qq-f
 ## 说明
 
 - 适用版本：微信 8.0.81、QQ 9.3.10；其他版本类名会变化，日志显示 Hook 失败。
-- 普通聊天界面直接往外发消息不会经过通知回复接收器；本脚本抓的是通知/灵动岛回复触发的发送入口，以及目标 App 发出的通知内容。
+- 发送接口日志来自通知/灵动岛回复链路（微信 `iy5.c5.gk`、QQ `bi.sendText`）；目标 App 的通知内容也会被记录。
 - 微信 CarExtender 回复动作需要支持解析 CarExtender 的 LiquidIsland 版本；QQ 通知自带标准 RemoteInput 时普通版本可接。
 - frida-inject/frida-server 要在真实 Android root shell 运行；proot 里模拟的 root 无效。
 - 重启手机后临时 root 消失，重新执行 root 步骤即可。
