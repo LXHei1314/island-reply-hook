@@ -82,6 +82,21 @@ if (!Java.available) {
             tag('微信发送 Hook 失败: ' + e);
         }
 
+        // 微信 8.0.81：抓真正的发送接口 iy5.c5.gk(username, content, chatType, flag)
+        try {
+            var WxSend = Java.use('iy5.c5');
+            var wxGk = WxSend.gk.overload('java.lang.String', 'java.lang.String', 'int', 'int');
+            var wxGkOrig = wxGk;
+            wxGk.implementation = function (username, content, chatType, flag) {
+                tag('微信发送接口 iy5.c5.gk to=' + safeString(username) + ' text=' + safeString(content)
+                    + ' chatType=' + chatType + ' flag=' + flag);
+                return wxGkOrig.call(this, username, content, chatType, flag);
+            };
+            tag('微信发送接口 Hook 已安装');
+        } catch (e) {
+            tag('微信发送接口 Hook 失败: ' + e);
+        }
+
         // QQ 9.3.10：强制打开回复按钮
         try {
             var QqReply = Java.use('com.tencent.mobileqq.notification.api.impl.NotificationReplyApiImpl');
@@ -122,6 +137,21 @@ if (!Java.available) {
             tag('QQ 发送 Hook 已安装');
         } catch (e) {
             tag('QQ 发送 Hook 失败: ' + e);
+        }
+
+        // QQ 9.3.10：抓真正的发送接口 bi.sendText(peerUid, chatType, replyContent)
+        try {
+            var QqSend = Java.use('com.tencent.mobileqq.startup.task.bi');
+            var qqSend = QqSend.sendText.overload('java.lang.String', 'int', 'java.lang.String');
+            var qqSendOrig = qqSend;
+            qqSend.implementation = function (peerUid, chatType, replyContent) {
+                tag('QQ 发送接口 bi.sendText peer=' + safeString(peerUid) + ' chatType=' + chatType
+                    + ' text=' + safeString(replyContent));
+                return qqSendOrig.call(this, peerUid, chatType, replyContent);
+            };
+            tag('QQ 发送接口 Hook 已安装');
+        } catch (e) {
+            tag('QQ 发送接口 Hook 失败: ' + e);
         }
 
         // 收到消息：从目标 App 的通知内容抓取标题和正文
