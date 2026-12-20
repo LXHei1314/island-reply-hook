@@ -15,7 +15,7 @@
 
 只需要手机有 root shell，不需要 proot Ubuntu、pip、frida-server。
 
-1. 手机下载这两个文件到 `/sdcard/Download/IslandReplyFrida/`：
+1. 手机下载这两个文件，直接放在 `/sdcard/Download/`：
 
 ```text
 https://gh-proxy.com/https://raw.githubusercontent.com/LXHei1314/island-reply-hook/main/island-reply-hook.js
@@ -26,14 +26,14 @@ https://gh-proxy.com/https://github.com/frida/frida/releases/download/17.32.1/fr
 
 ```bash
 pkg install xz-utils
-cd /sdcard/Download/IslandReplyFrida
+cd /sdcard/Download
 xz -d frida-inject-17.32.1-android-arm64.xz
 ```
 
 3. 在手机的真实 root shell 里执行：
 
 ```sh
-cp /sdcard/Download/IslandReplyFrida/frida-inject-17.32.1-android-arm64 /data/local/tmp/frida-inject
+cp /sdcard/Download/frida-inject-17.32.1-android-arm64 /data/local/tmp/frida-inject
 chmod 755 /data/local/tmp/frida-inject
 ```
 
@@ -44,26 +44,26 @@ chmod 755 /data/local/tmp/frida-inject
 微信：
 
 ```sh
-/data/local/tmp/frida-inject -n com.tencent.mm -s /sdcard/Download/IslandReplyFrida/island-reply-hook.js > /sdcard/Download/IslandReplyFrida/wx-frida.log 2>&1 &
+/data/local/tmp/frida-inject -n com.tencent.mm -s /sdcard/Download/island-reply-hook.js > /sdcard/Download/wx-frida.log 2>&1 &
 ```
 
 QQ：
 
 ```sh
-/data/local/tmp/frida-inject -n com.tencent.mobileqq -s /sdcard/Download/IslandReplyFrida/island-reply-hook.js > /sdcard/Download/IslandReplyFrida/qq-frida.log 2>&1 &
+/data/local/tmp/frida-inject -n com.tencent.mobileqq -s /sdcard/Download/island-reply-hook.js > /sdcard/Download/qq-frida.log 2>&1 &
 ```
 
 如果 `-n` 找不到进程，用 PID：
 
 ```sh
 ps -A | grep com.tencent.mm
-/data/local/tmp/frida-inject -p <PID> -s /sdcard/Download/IslandReplyFrida/island-reply-hook.js > /sdcard/Download/IslandReplyFrida/wx-frida.log 2>&1 &
+/data/local/tmp/frida-inject -p <PID> -s /sdcard/Download/island-reply-hook.js > /sdcard/Download/wx-frida.log 2>&1 &
 ```
 
 6. 查看日志：
 
 ```sh
-tail -f /sdcard/Download/IslandReplyFrida/wx-frida.log
+tail -f /sdcard/Download/wx-frida.log
 ```
 
 ## 方式二：Termux + proot Ubuntu（已有 frida CLI 环境时）
@@ -89,8 +89,8 @@ frida --version
 下载脚本和同版本 frida-server：
 
 ```bash
-mkdir -p /sdcard/Download/IslandReplyFrida
-cd /sdcard/Download/IslandReplyFrida
+mkdir -p /sdcard/Download
+cd /sdcard/Download
 curl -L -o island-reply-hook.js 'https://gh-proxy.com/https://raw.githubusercontent.com/LXHei1314/island-reply-hook/main/island-reply-hook.js'
 VER=$(frida --version)
 curl -L -o frida-server.xz "https://gh-proxy.com/https://github.com/frida/frida/releases/download/${VER}/frida-server-${VER}-android-arm64.xz"
@@ -101,13 +101,13 @@ chmod 755 frida-server
 真实 root shell 里启动：
 
 ```sh
-su -c 'cp /sdcard/Download/IslandReplyFrida/frida-server /data/local/tmp/frida-server; chmod 755 /data/local/tmp/frida-server; /data/local/tmp/frida-server &'
+su -c 'cp /sdcard/Download/frida-server /data/local/tmp/frida-server; chmod 755 /data/local/tmp/frida-server; /data/local/tmp/frida-server &'
 ```
 
 Ubuntu 终端里运行：
 
 ```bash
-cd /sdcard/Download/IslandReplyFrida
+cd /sdcard/Download
 frida -H 127.0.0.1:27042 -f com.tencent.mm -l island-reply-hook.js -o wx-frida.log
 # QQ
 frida -H 127.0.0.1:27042 -f com.tencent.mobileqq -l island-reply-hook.js -o qq-frida.log
@@ -128,11 +128,11 @@ frida -H 127.0.0.1:27042 -f com.tencent.mobileqq -l island-reply-hook.js -o qq-f
 两种方式的日志都在：
 
 ```text
-/sdcard/Download/IslandReplyFrida/wx-frida.log
-/sdcard/Download/IslandReplyFrida/qq-frida.log
+/sdcard/Download/wx-frida.log
+/sdcard/Download/qq-frida.log
 ```
 
-手机文件管理器进入 `Download/IslandReplyFrida`，长按 `wx-frida.log` 或 `qq-frida.log` 分享；打开文件后全选复制。
+手机文件管理器进入 `Download`，长按 `wx-frida.log` 或 `qq-frida.log` 分享；打开文件后全选复制。
 
 ## 说明
 
