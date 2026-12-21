@@ -27,10 +27,35 @@ function logNotification(n) {
     }
 }
 
+// frida-java-bridge 首次 Java.use 时会调用 art::Runtime::EnsurePluginLoaded 加载
+// libopenjdkjvmti.so；部分机型/ART 上该调用会 access violation。这里让它返回 false，
+// 桥会改走无 JVMTI 的 ART 结构回退路径。
+function skipJvmtiPluginLoad() {
+    try {
+        var mods = Process.enumerateModules().filter(function (m) {
+            return /^lib(art|dvm)\.so$/.test(m.name) && !/\/system\/fake-libs/.test(m.path);
+        });
+        if (mods.length === 0) return;
+        var sym = '_ZN3art7Runtime18EnsurePluginLoadedEPKcPNSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE';
+        var addr = mods[0].findExportByName(sym);
+        if (addr === null) addr = mods[0].findSymbolByName(sym);
+        if (addr === null) return;
+        Interceptor.replace(addr, new NativeCallback(function () {
+            return 0;
+        }, 'bool', ['pointer', 'pointer', 'pointer']));
+        tag('已跳过 JVMTI 插件加载');
+    } catch (e) {
+        tag('跳过 JVMTI 插件加载失败: ' + e);
+    }
+}
+
+skipJvmtiPluginLoad();
+
 if (!Java.available) {
     tag('Java runtime 不可用');
 } else {
-    Java.perform(function () {
+    try {
+        Java.perform(function () {
         // 微信 8.0.81：开启 CarExtender 回复数据
         try {
             var Auto = Java.use('rv1.a');
@@ -113,5 +138,8 @@ if (!Java.available) {
         } catch (e) {
             tag('收到消息 Hook 失败: ' + e);
         }
-    });
+        });
+    } catch (e) {
+        tag('Java Hook 初始化失败: ' + e);
+    }
 }
